@@ -8,12 +8,14 @@
 // - Change color based on their size, setting: colorGradient
 
 // TODO:
-// Simulate bubble physics
 // Add pop animation
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using Random = UnityEngine.Random;
 
@@ -21,6 +23,8 @@ using Random = UnityEngine.Random;
 public class Bubble : MonoBehaviour
 {
     [NonSerialized] public float size;
+
+    public UnityEvent onPopped;
 
     [Header("Size")]
     [SerializeField] private Vector2 minMaxSize = new Vector2(1f, 300f); // In pixels
@@ -44,6 +48,13 @@ public class Bubble : MonoBehaviour
     [Header("Sprite Animation")]
     [SerializeField] private float spriteAnimMultiplier = 0.5f; // Size increase per unit/second
     [SerializeField] private float spriteAnimSmoothness = 10f; // Lerps with this * deltaTime
+    [SerializeField] private float mouseHoverInfluence = 2f; // How much the bubble grows / shrinks on mouse enter / leave
+    [SerializeField] private Color hoverColor = Color.gray; // Additional
+
+    [Header("Pop Animation")]
+    [SerializeField] private float popAnimTime;
+    [SerializeField] private AnimationCurve popAnimSizeCurve;
+    [SerializeField] private GameObject popPrefab;
 
     // References
     private SpriteRenderer _sr;
@@ -52,7 +63,8 @@ public class Bubble : MonoBehaviour
 
     // Private variables
     private float _growSpeed, _t, _popTimer;
-    private Vector2 _mousePos, _posV2, _prevPos, _velocity, _smoothedVelocity, _smoothedAcceleration;
+    private Vector2 _mousePos, _posV2, _prevPos, _velocity, _smoothedVelocity, _smoothedAcceleration, _prevMousePos;
+    private bool _mouseOver = false, _popping = false;
 
 
     private void Awake()
@@ -88,8 +100,9 @@ public class Bubble : MonoBehaviour
         _smoothedVelocity = Vector2.zero;
     }
 
-    private void FixedUpdate()
+    private void Update()
     {
+        if (_popping) return;
         // Set variables
         _t = Mathf.InverseLerp(minMaxSize.x, minMaxSize.y, size);
         _mousePos = Camera.main.ScreenToWorldPoint(Mouse.current.position.value);
@@ -100,6 +113,7 @@ public class Bubble : MonoBehaviour
         Grow();
         SetSize();
         Simulate();
+        MouseAnimation();
         CheckPop();
 
         // Visual changes
@@ -108,6 +122,7 @@ public class Bubble : MonoBehaviour
 
         // Set final variables
         _prevPos = transform.position;
+        _prevMousePos = _mousePos;
     }
 
     private void Grow()
@@ -133,6 +148,31 @@ public class Bubble : MonoBehaviour
         _rb.AddForce(-localMousePos.normalized * influence);
     }
 
+    private void MouseAnimation()
+    {
+        float mouseDistance = (_mousePos - _posV2).magnitude;
+
+        // Hover
+        if (mouseDistance < size * sizeMultiplier * 0.5f){
+            if (!_mouseOver)
+                _smoothedAcceleration += GetMouseVelocity() * mouseHoverInfluence * Time.deltaTime;
+            
+            _mouseOver = true;
+            return;
+        }
+
+        // No hover
+        if (_mouseOver)
+            _smoothedAcceleration -= GetMouseVelocity() * mouseHoverInfluence * Time.deltaTime;
+        
+        _mouseOver = false;
+    }
+
+    private Vector2 GetMouseVelocity()
+    {
+        return (_mousePos - _prevMousePos).normalized;
+    }
+
     private void CheckPop()
     {
         MousePop();
@@ -141,9 +181,7 @@ public class Bubble : MonoBehaviour
 
     private void MousePop()
     {
-        float mouseDistance = (_mousePos - _posV2).magnitude;
-
-        if (mouseDistance < size * sizeMultiplier && Mouse.current.leftButton.wasPressedThisFrame)
+        if (_mouseOver && Mouse.current.leftButton.wasPressedThisFrame)
             Pop();
     }
 
@@ -187,7 +225,32 @@ public class Bubble : MonoBehaviour
 
     private void Pop()
     {
-        // Todo: Add pop animation
+        StartCoroutine(PopAnimation());
+        _popping = true;
+    }
+
+    private IEnumerator PopAnimation()
+    {
+        // Setup variables
+        float timer = 0f;
+        Vector2 spriteStartSize = _sr.transform.localScale;
+
+        // Animation
+        while (timer < popAnimTime)
+        {
+            timer += Time.deltaTime;
+            float t = timer / popAnimTime;
+            float sizeSample = popAnimSizeCurve.Evaluate(t);
+            _sr.transform.localScale = spriteStartSize * sizeSample;
+            yield return null;
+        }
+
+        // Spawn pop opbject
+        GameObject popObject = Instantiate(popPrefab, transform);
+        popObject.transform.position = transform.position;
+
+        // Event and destroy
+        onPopped.Invoke();
         Destroy(gameObject);
     }
 
@@ -198,7 +261,7 @@ public class Bubble : MonoBehaviour
 
     private void SetColor()
     {
-        _sr.color = colorGradient.Evaluate(_t);
+        _sr.color = colorGradient.Evaluate(_t) + (_mouseOver ? hoverColor : Color.clear);
     }
 
     private void SetSpriteSize()
@@ -232,3 +295,5 @@ public class Bubble : MonoBehaviour
            contacts.Remove(b);
     }
 }
+
+
