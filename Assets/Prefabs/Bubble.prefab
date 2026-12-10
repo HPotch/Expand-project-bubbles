@@ -202,15 +202,37 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0f12aac7e18bce1939520fc4b18ab56b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Bubble
-  onPopped:
-    m_PersistentCalls:
-      m_Calls: []
   minMaxSize: {x: 0.1, y: 3}
-  minMaxStartSize: {x: 0.1, y: 1.5}
-  minMaxGrowSpeed: {x: 0, y: 0.075}
+  minMaxStartSize: {x: 0.1, y: 1.8}
+  minMaxGrowSpeed: {x: 0.01, y: 0.12}
   sizeMultiplier: 0.5
   popRange: 0.25
   popTime: 0.5
+  maxRandomPopChance: 16
+  randomPopCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0.017562214
+      outSlope: 0.017562214
+      tangentMode: 0
+      weightedMode: 3
+      inWeight: 0
+      outWeight: 0.73149574
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 13.407273
+      outSlope: 13.407273
+      tangentMode: 0
+      weightedMode: 3
+      inWeight: 0.054044247
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   maxMouseInfluenceDistance: 5
   mouseInfluenceCurve:
     serializedVersion: 2
@@ -239,7 +261,7 @@ MonoBehaviour:
   mouseInfluence: 0.4
   colorGradient:
     serializedVersion: 2
-    key0: {r: 0.7814604, g: 1, b: 0.6692355, a: 0.39215687}
+    key0: {r: 0.7814604, g: 1, b: 0.6692355, a: 0.19607843}
     key1: {r: 1, g: 0.3010381, b: 0.3010381, a: 0.5882353}
     key2: {r: 0, g: 0, b: 0, a: 0}
     key3: {r: 0, g: 0, b: 0, a: 0}
@@ -297,3 +319,9 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   popPrefab: {fileID: 6317243398495819619, guid: 46fccc0fe01fc51dc9c5c0641c8fc0bd, type: 3}
+  popShake:
+    offsetIntensity: {x: 0.05, y: 0.05, z: 0}
+    duration: 0.3
+    endSmoothing: 0.15
+    offsetMode: 0
+    durationMode: 1

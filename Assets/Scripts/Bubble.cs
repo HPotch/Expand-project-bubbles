@@ -7,15 +7,10 @@
 // - Cannot spawn inside other bubbles (so bubble spawns become significantly less when the screen is filled)
 // - Change color based on their size, setting: colorGradient
 
-// TODO:
-// Add pop animation
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using Random = UnityEngine.Random;
 
@@ -24,17 +19,17 @@ public class Bubble : MonoBehaviour
 {
     [NonSerialized] public float size;
 
-    public UnityEvent onPopped;
-
     [Header("Size")]
-    [SerializeField] private Vector2 minMaxSize = new Vector2(1f, 300f); // In pixels
-    [SerializeField] private Vector2 minMaxStartSize = new Vector2(1f, 100f); // In pixels
-    [SerializeField] private Vector2 minMaxGrowSpeed = new Vector2(1f, 20f); // In pixels/second
+    [SerializeField] private Vector2 minMaxSize = new Vector2(1f, 300f); // In units
+    [SerializeField] private Vector2 minMaxStartSize = new Vector2(1f, 100f); // In units
+    [SerializeField] private Vector2 minMaxGrowSpeed = new Vector2(1f, 20f); // In units/second
     [SerializeField] private float sizeMultiplier = 1f;
 
     [Header("Pop")]
     [SerializeField] private float popRange = 0.1f; // How far the bubble can be inside another bubble before a pop
     [SerializeField] private float popTime = 0.5f; // How long popRange has to be exceeded (in seconds)
+    [SerializeField] private float maxRandomPopChance = 40f; // Every second, percent chance
+    [SerializeField] private AnimationCurve randomPopCurve;
 
 
     [Header("Mouse motion")]
@@ -55,6 +50,7 @@ public class Bubble : MonoBehaviour
     [SerializeField] private float popAnimTime;
     [SerializeField] private AnimationCurve popAnimSizeCurve;
     [SerializeField] private GameObject popPrefab;
+    [SerializeField] private CameraShake.Shake popShake;
 
     // References
     private SpriteRenderer _sr;
@@ -62,7 +58,7 @@ public class Bubble : MonoBehaviour
     private List<Bubble> contacts = new List<Bubble>();
 
     // Private variables
-    private float _growSpeed, _t, _popTimer;
+    private float _growSpeed, _t, _popTimer, _randomPopTimer;
     private Vector2 _mousePos, _posV2, _prevPos, _velocity, _smoothedVelocity, _smoothedAcceleration, _prevMousePos;
     private bool _mouseOver = false, _popping = false;
 
@@ -87,7 +83,7 @@ public class Bubble : MonoBehaviour
         foreach (Bubble b in transform.parent.GetComponentsInChildren<Bubble>())
             if (CheckDistance(b))
             {
-                Pop();
+                Destroy(gameObject);
                 return;
             }
         
@@ -176,6 +172,7 @@ public class Bubble : MonoBehaviour
     private void CheckPop()
     {
         MousePop();
+        RandomPop();
         DistancePop();
     }
 
@@ -183,6 +180,18 @@ public class Bubble : MonoBehaviour
     {
         if (_mouseOver && Mouse.current.leftButton.wasPressedThisFrame)
             Pop();
+    }
+
+    private void RandomPop()
+    {
+        _randomPopTimer += Time.deltaTime;
+        if(_randomPopTimer > 1f)
+        {
+            float sample = randomPopCurve.Evaluate(size / minMaxSize.y);
+            if (Random.Range(0f, 100f) < maxRandomPopChance * sample * GameManager.Instance.popChance)
+                Pop();
+            _randomPopTimer = 0f;
+        }
     }
 
     private void DistancePop()
@@ -231,6 +240,9 @@ public class Bubble : MonoBehaviour
 
     private IEnumerator PopAnimation()
     {
+        // Camerashake
+        CameraShake.Instance.StartScreenShake(popShake);
+
         // Setup variables
         float timer = 0f;
         Vector2 spriteStartSize = _sr.transform.localScale;
@@ -246,11 +258,12 @@ public class Bubble : MonoBehaviour
         }
 
         // Spawn pop opbject
-        GameObject popObject = Instantiate(popPrefab, transform);
+        GameObject popObject = Instantiate(popPrefab, transform.root);
         popObject.transform.position = transform.position;
+        popObject.transform.localScale *= size;
 
         // Event and destroy
-        onPopped.Invoke();
+        GameManager.Instance.PoppedBubble(size);
         Destroy(gameObject);
     }
 
