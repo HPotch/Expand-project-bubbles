@@ -12,6 +12,8 @@ public class StartManager : MonoBehaviour
     private void Update()
     {
         if (Mouse.current.leftButton.wasPressedThisFrame)
+            SceneManager.LoadScene("Intro", LoadSceneMode.Single);
+        if (Keyboard.current.spaceKey.wasPressedThisFrame)
             SceneManager.LoadScene("Main", LoadSceneMode.Single);
     }
 }
